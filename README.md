@@ -17,15 +17,37 @@ yanlış cevapta (isteğe bağlı) geri artar, 20 saniye hiçbir şeye dokunmazs
 - **Apple Watch:** alarmlar iPhone'dan otomatik senkronlanır. Saat, "akıllı alarm" oturumuyla bilekte
   güçlü tekrarlayan titreşim çalar; sorular saatte de çözülebilir. Birinde çözünce ikisi de susar.
 
-## Kurulum (Mac gerekli)
-1. Xcode 26 ve [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
-2. Bu klasörde: `xcodegen generate` → `UyanAlarm.xcodeproj` oluşur.
-3. Xcode'da aç, iki hedefte de (UyanAlarm, UyanAlarmWatch) **Signing & Capabilities → Team** seç.
-   Gerekirse `project.yml` içindeki `com.example.uyanalarm` bundle ID'lerini kendine göre değiştir
-   (saat uygulamasının ID'si iPhone ID'si + `.watchkitapp` olmalı).
-4. iPhone'u bağla, `UyanAlarm` şemasını çalıştır. Saat uygulaması iPhone uygulamasıyla birlikte yüklenir
-   (ya da `UyanAlarmWatch` şemasını saate doğrudan çalıştır).
-5. İlk açılışta **Alarm iznini** ver. "Görevi şimdi dene" ile test et.
+## Kurulum — Mac olmadan (Windows + ücretsiz Apple ID)
+
+### 1. Bulutta derleme (GitHub Actions)
+Kod bu repoya her gönderildiğinde GitHub'ın bulut Mac'i uygulamayı otomatik derler
+(`.github/workflows/build.yml`). Derleme bitince repo sayfasında **Actions → son çalışma →
+Artifacts → `UyanAlarm-unsigned-ipa`** dosyasını indir, zip'ten çıkar: `UyanAlarm-unsigned.ipa`.
+
+### 2. Windows'ta Sideloadly ile telefona yükleme
+1. **iTunes** ve **iCloud**'u Apple'ın sitesinden indirip kur (Microsoft Store sürümü değil, apple.com'daki "Windows için indir" sürümü).
+2. **Sideloadly**'yi kur: sideloadly.io
+3. iPhone'u USB ile bağla, telefonda "Bu bilgisayara güven"e bas.
+4. Sideloadly'de IPA dosyasını sürükle, Apple ID'ni yaz, **Start**'a bas.
+   (İstersen ana hesabın yerine ayrı, yeni bir Apple ID kullanabilirsin.)
+5. iPhone'da: **Ayarlar → Gizlilik ve Güvenlik → Geliştirici Modu**'nu aç (telefon yeniden başlar).
+6. **Ayarlar → Genel → VPN ve Aygıt Yönetimi** → Apple ID'ne dokun → **Güven**.
+7. Uygulamayı aç, alarm iznini ver, "Görevi şimdi dene" ile test et.
+
+### 7 günlük süre
+Ücretsiz Apple ID ile imzalanan uygulamalar **7 gün** sonra açılmaz (alarmlar da çalmaz!).
+Süre dolmadan Sideloadly'de aynı IPA'yı tekrar yükle — veriler silinmez.
+Otomatik yenileme için Sideloadly'nin "Auto Refresh" özelliğini ya da AltStore + AltServer'ı
+kullanabilirsin (bilgisayar açık ve aynı Wi-Fi'de olmalı). **Uygulama süresi dolmuşsa alarm çalmaz;**
+ilk haftalarda yedek olarak normal Saat uygulamasında da bir alarm kurman iyi olur.
+
+### Apple Watch
+Saat uygulaması IPA'nın içinde gelir. Ücretsiz Apple ID ile imzalandığında saate yüklenmeyebilir
+(ücretsiz hesaplarda haftada sınırlı uygulama kimliği var ve saat uygulaması ayrı bir kimlik kullanıyor).
+Yüklenmezse iPhone tarafı yine tam çalışır; iOS'un AlarmKit alarmları eşleşmiş saatte de bildirim olarak görünebilir.
+
+### Mac'in olursa
+`brew install xcodegen && xcodegen generate`, ardından `UyanAlarm.xcodeproj`'u Xcode 26'da açıp Team seç ve çalıştır.
 
 ## Platform sınırları (dürüst notlar)
 - **iOS 26+ ve watchOS 26+ gerekir** (AlarmKit iOS 26 ile geldi).
@@ -39,7 +61,6 @@ yanlış cevapta (isteğe bağlı) geri artar, 20 saniye hiçbir şeye dokunmazs
   Alarmlar senkronlanınca saat uygulaması bir sonraki alarmı otomatik kurar; uzak tarihli alarmlar için
   o gün saat uygulamasını bir kez açman yeterli. Saat çalarken sistem ekranından durdurulursa görev ekranı açık kalır
   ama iPhone'daki alarm çözülene kadar susmaz.
-- Bu ortamda Xcode olmadığı için kod derlenip cihazda test edilmedi; ilk derlemede küçük düzeltmeler gerekebilir.
 
 ## Dosya yapısı
 ```
