@@ -1,0 +1,4 @@
+*.xcodeproj
+build/
+iOS/Info.plist
+Watch/Info.plist
