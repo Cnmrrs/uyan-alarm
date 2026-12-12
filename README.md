@@ -13,7 +13,14 @@ yanlış cevapta (isteğe bağlı) geri artar, 20 saniye hiçbir şeye dokunmazs
 - 6 güçlü alarm sesi (Siren, Korna, Dijital Bip, Yangın Zili, Nükleer Alarm, Kaos) — `Resources/Sounds`.
 - 4 zorluk: Kolay (toplama, çıkarma) → Orta (çarpma, 3 sayı toplama, sayı dizileri) →
   Zor (2 basamaklı çarpma, kare, bölme, geometrik dizi) → Acımasız (karışık işlemler, kareler toplamı, Fibonacci).
-- 1–15 soru, haftanın günleri, etiket.
+- **Soru türleri** (her alarm için karışık seçilebilir): Matematik, **Yazı yazma** (cümleyi aynen yaz),
+  **Hafıza** (birkaç saniye görünen sayıyı hatırla), **Harf karıştırma** (kelimeyi bul). 1–15 soru.
+- **Kalkış görevi (isteğe bağlı):** sorulardan sonra belirlenen sayıda adım atmadan alarm kapanmaz.
+- **Daha sert erteleme:** kilit ekranında ve görev ekranında "Ertele". Her ertelemede +2 soru, zorluk bir kademe
+  artar, ses/titreşim daha az kısılır, boşta kalma süresi kısalır. Hak sınırlı; bitince 1 dk sonra tekrar çalar.
+- **Takvim:** haftalık rutinde her güne ayrı saat; ayrıca belirli bir tarihe özel saat ya da "o gün alarm yok".
+  Tek seferlik (tarih + saat) alarm da kurulabilir. Alarmlar AlarmKit'e 14 gün ileriye kadar kurulur ve uygulama
+  her açıldığında pencere ileri kayar — uygulamayı en az haftada bir açman yeterli (7 günlük imza yenilemesi zaten bunu sağlar).
 - **Apple Watch:** alarmlar iPhone'dan otomatik senkronlanır. Saat, "akıllı alarm" oturumuyla bilekte
   güçlü tekrarlayan titreşim çalar; sorular saatte de çözülebilir. Birinde çözünce ikisi de susar.
 

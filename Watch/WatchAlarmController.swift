@@ -12,8 +12,16 @@ final class WatchAlarmController: NSObject, ObservableObject {
     struct Mission {
         var alarm: AlarmItem
         var solved = 0
+        var total: Int
+        var difficulty: Difficulty
+        var snoozeCount: Int
         var current: Challenge
-        var total: Int { max(1, alarm.questionCount) }
+
+        /// Saatte sadece rakamla cevaplanan türler.
+        var kinds: Set<ChallengeKind> {
+            let numeric = alarm.challengeKinds.filter(\.isNumeric)
+            return numeric.isEmpty ? [.math] : numeric
+        }
     }
 
     enum Feedback { case none, correct, wrong }
@@ -48,6 +56,9 @@ final class WatchAlarmController: NSObject, ObservableObject {
     /// En yakın alarm için akıllı alarm oturumu kurar (watchOS en fazla ~36 saat ilerisine izin verir).
     func reschedule(with alarms: [AlarmItem]) {
         guard mission == nil else { return }
+        // Bekleyen bir erteleme varsa onu ezme.
+        if UserDefaults.standard.integer(forKey: "watch.pendingSnooze") > 0,
+           let date = scheduledDate, date > Date() { return }
         let next = alarms.filter(\.isEnabled)
             .compactMap { item in item.nextFireDate().map { (item, $0) } }
             .min { $0.1 < $1.1 }
@@ -95,6 +106,23 @@ final class WatchAlarmController: NSObject, ObservableObject {
     }
 
     private var pendingAlarm: AlarmItem?
+    private var pendingSnoozeCount = 0
+
+    /// iPhone'da ertelendi: saat susar ve erteleme saatinde daha sert çalmak üzere kurulur.
+    func snoozed(until date: Date, count: Int, ownerID: UUID?) {
+        let alarm = WatchStore.shared.alarm(id: ownerID) ?? mission?.alarm
+        hapticsStopped = true
+        idleTimer?.invalidate()
+        fallbackTimer?.invalidate()
+        session?.invalidate()
+        session = nil
+        mission = nil
+        feedback = .none
+        guard date > Date(), let alarm else { return }
+        schedule(item: alarm, at: date)
+        pendingSnoozeCount = count
+        UserDefaults.standard.set(count, forKey: "watch.pendingSnooze")
+    }
 
     private func cancelScheduled() {
         if session?.state == .scheduled { session?.invalidate() }
@@ -114,7 +142,17 @@ final class WatchAlarmController: NSObject, ObservableObject {
         let id = UserDefaults.standard.string(forKey: scheduledAlarmKey).flatMap(UUID.init(uuidString:))
         let alarm = pendingAlarm ?? WatchStore.shared.alarm(id: id) ?? WatchStore.shared.nextAlarm?.0 ?? AlarmItem()
         pendingAlarm = nil
-        mission = Mission(alarm: alarm, current: ChallengeGenerator.make(alarm.difficulty))
+        let snoozes = max(pendingSnoozeCount, UserDefaults.standard.integer(forKey: "watch.pendingSnooze"))
+        pendingSnoozeCount = 0
+        UserDefaults.standard.removeObject(forKey: "watch.pendingSnooze")
+        let difficulty = alarm.difficulty.raised(by: snoozes)
+        var newMission = Mission(alarm: alarm,
+                                 total: max(1, alarm.questionCount) + WakeIntensity.extraQuestions(forSnoozes: snoozes),
+                                 difficulty: difficulty,
+                                 snoozeCount: snoozes,
+                                 current: ChallengeGenerator.make(.math, difficulty))
+        newMission.current = ChallengeGenerator.make(kinds: newMission.kinds, difficulty: difficulty)
+        mission = newMission
         lastInteraction = Date()
         hapticsStopped = false
         applyLevel()
@@ -153,10 +191,10 @@ final class WatchAlarmController: NSObject, ObservableObject {
         applyLevel()
     }
 
-    func submit(_ answer: Int) {
+    func submit(_ answer: String) {
         guard var current = mission else { return }
         lastInteraction = Date()
-        if answer == current.current.answer {
+        if current.current.check(answer) {
             current.solved += 1
             feedback = .correct
             WKInterfaceDevice.current().play(.success)
@@ -170,7 +208,8 @@ final class WatchAlarmController: NSObject, ObservableObject {
             feedback = .wrong
             WKInterfaceDevice.current().play(.failure)
         }
-        current.current = ChallengeGenerator.make(current.alarm.difficulty, avoiding: current.current)
+        current.current = ChallengeGenerator.make(kinds: current.kinds, difficulty: current.difficulty,
+                                                  avoiding: current.current)
         mission = current
         applyLevel()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.feedback = .none }
@@ -203,8 +242,9 @@ final class WatchAlarmController: NSObject, ObservableObject {
 
     private func applyLevel() {
         guard let m = mission else { return }
-        let idle = Date().timeIntervalSince(lastInteraction) > WakeIntensity.idleResetSeconds
-        level = idle ? 1 : WakeIntensity.level(solved: m.solved, total: m.total)
+        let idle = Date().timeIntervalSince(lastInteraction) > WakeIntensity.idleResetSeconds(forSnoozes: m.snoozeCount)
+        level = idle ? 1 : WakeIntensity.level(solved: m.solved, total: m.total,
+                                               floor: WakeIntensity.floor(forSnoozes: m.snoozeCount))
         switch level {
         case 0.8...:     (hapticType, hapticInterval) = (.notification, 0.8)
         case 0.6..<0.8:  (hapticType, hapticInterval) = (.failure, 1.3)

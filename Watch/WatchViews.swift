@@ -37,7 +37,7 @@ struct WatchHomeView: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(item.timeText).font(.title3.monospacedDigit())
-                                Text("\(item.repeatText) · \(item.questionCount) soru")
+                                Text("\(item.scheduleSummary) · \(item.questionCount) soru")
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -64,27 +64,31 @@ struct WatchHomeView: View {
 struct WatchMissionView: View {
     @EnvironmentObject private var alarm: WatchAlarmController
     @State private var input = ""
+    @State private var revealed = true
 
     private let rows = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["⌫", "0", "✓"]]
 
     var body: some View {
         if let mission = alarm.mission {
+            let hidden = mission.current.kind == .memory && !revealed
             VStack(spacing: 3) {
                 HStack {
                     Text("\(mission.solved)/\(mission.total)")
+                    if mission.snoozeCount > 0 { Text("🔥\(mission.snoozeCount)") }
                     Spacer()
                     Text("%\(Int((alarm.level * 100).rounded()))")
                 }
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
 
-                Text(mission.current.prompt)
+                Text(hidden ? "Sayı neydi?" : mission.current.prompt)
                     .font(.system(.headline, design: .rounded))
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
 
                 Text(input.isEmpty ? "?" : input)
                     .font(.system(.title3, design: .monospaced).bold())
+                    .minimumScaleFactor(0.5)
                     .frame(maxWidth: .infinity, minHeight: 26)
                     .background(feedbackColor.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
 
@@ -104,9 +108,18 @@ struct WatchMissionView: View {
                         }
                     }
                 }
+                .disabled(mission.current.kind == .memory && revealed)
             }
             .padding(.horizontal, 2)
             .background(Color.red.opacity(0.15 + 0.45 * alarm.level).ignoresSafeArea())
+            .task(id: mission.current.id) {
+                input = ""
+                revealed = true
+                if let seconds = mission.current.revealSeconds {
+                    try? await Task.sleep(for: .seconds(seconds))
+                    revealed = false
+                }
+            }
         }
     }
 
@@ -124,10 +137,10 @@ struct WatchMissionView: View {
         case "⌫":
             if !input.isEmpty { input.removeLast() }
         case "✓":
-            if let value = Int(input) { alarm.submit(value) }
+            if !input.isEmpty { alarm.submit(input) }
             input = ""
         default:
-            if input.count < 6 { input.append(key) }
+            if input.count < 12 { input.append(key) }
         }
     }
 }

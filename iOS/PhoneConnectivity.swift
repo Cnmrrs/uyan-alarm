@@ -37,6 +37,22 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
         }
     }
 
+    /// Ertelendiğinde saat de susar ve yeni saatte daha sert çalmak üzere kurulur.
+    func sendSnoozed(until date: Date, count: Int, ownerID: UUID) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let message: [String: Any] = [SyncKey.snoozedUntil: date.timeIntervalSince1970,
+                                      SyncKey.snoozeCount: count,
+                                      SyncKey.ownerID: ownerID.uuidString,
+                                      SyncKey.sentAt: Date().timeIntervalSince1970]
+        if WCSession.default.isReachable {
+            WCSession.default.sendMessage(message, replyHandler: nil) { _ in
+                WCSession.default.transferUserInfo(message)
+            }
+        } else {
+            WCSession.default.transferUserInfo(message)
+        }
+    }
+
     // MARK: WCSessionDelegate
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {

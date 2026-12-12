@@ -35,6 +35,7 @@ targets:
         UIBackgroundModes: [audio]
         NSAlarmKitUsageDescription: "Alarmların sessiz modda ve odak modunda bile çalabilmesi için gerekli."
         NSSupportsLiveActivities: true
+        NSMotionUsageDescription: "Kalkış görevinde alarmı kapatmak için attığın adımları saymak için kullanılır."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.uyanalarm

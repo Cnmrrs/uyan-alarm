@@ -38,7 +38,7 @@ struct AlarmListView: View {
                     }
                     .onDelete(perform: store.delete)
                 } footer: {
-                    Text("Alarm çaldığında kapatmak için matematik soruları çözmen gerekir. Her doğru cevapta ses ve titreşim azalır; 20 sn boş durursan tekrar maksimuma çıkar.")
+                    Text("Alarm çaldığında kapatmak için soruları çözmen gerekir. Her doğru cevapta ses ve titreşim azalır; boş durursan tekrar maksimuma çıkar. Ertelersen bir sonraki çalış daha sert olur. Uygulamayı en az haftada bir aç: alarmlar 14 gün ileriye kadar kurulur.")
                 }
 
                 Section {
@@ -65,7 +65,7 @@ struct AlarmListView: View {
             .task {
                 authorized = await AlarmScheduler.shared.requestAuthorization()
                 denied = AlarmScheduler.shared.isDenied
-                if authorized { await store.rescheduleAll() }
+                if authorized { store.resync() }
             }
         }
     }
@@ -88,7 +88,7 @@ struct AlarmListView: View {
                     Task {
                         authorized = await AlarmScheduler.shared.requestAuthorization()
                         denied = AlarmScheduler.shared.isDenied
-                        if authorized { await store.rescheduleAll() }
+                        if authorized { store.resync() }
                     }
                 }
             }
@@ -106,22 +106,29 @@ private struct AlarmRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(alarm.timeText)
-                    .font(.system(size: 46, weight: .light, design: .rounded))
-                    .monospacedDigit()
-                HStack(spacing: 6) {
-                    Text(alarm.label)
-                    Text("·")
-                    Text(alarm.repeatText)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(alarm.timeText)
+                        .font(.system(size: 46, weight: .light, design: .rounded))
+                        .monospacedDigit()
+                    if let next = alarm.nextFireDate() {
+                        Text(next.formatted(.relative(presentation: .named)))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                Text("\(alarm.label) · \(alarm.scheduleSummary)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 HStack(spacing: 10) {
                     Label(AlarmSound.with(id: alarm.soundID).name, systemImage: "speaker.wave.3.fill")
                     Label("\(alarm.questionCount) soru · \(alarm.difficulty.title)", systemImage: "function")
+                    if alarm.requireWalk {
+                        Label("\(alarm.walkSteps) adım", systemImage: "figure.walk")
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
             Spacer()
             Toggle("", isOn: Binding(get: { alarm.isEnabled }, set: onToggle))

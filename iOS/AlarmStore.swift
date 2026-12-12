@@ -21,60 +21,64 @@ final class AlarmStore: ObservableObject {
     }
 
     func upsert(_ item: AlarmItem) {
+        var item = item
+        item.pruneOverrides()
         if let index = alarms.firstIndex(where: { $0.id == item.id }) {
             alarms[index] = item
         } else {
             alarms.append(item)
         }
-        sortAndSave()
-        Task { await apply(item) }
+        saveAndSync()
     }
 
     func setEnabled(_ enabled: Bool, for id: UUID) {
         guard var item = alarm(id: id) else { return }
         item.isEnabled = enabled
+        if enabled, item.kind == .once, item.onceDate <= Date() {
+            // Geçmiş tek seferlik alarm tekrar açılınca aynı saatte bir sonraki güne taşınır.
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: item.onceDate)
+            item.onceDate = Calendar.current.nextDate(after: Date(), matching: parts, matchingPolicy: .nextTime) ?? item.onceDate
+        }
         upsert(item)
     }
 
     func delete(at offsets: IndexSet) {
-        let removed = offsets.map { alarms[$0] }
         alarms.remove(atOffsets: offsets)
-        sortAndSave()
-        removed.forEach { AlarmScheduler.shared.cancel(id: $0.id) }
+        saveAndSync()
     }
 
     func delete(_ item: AlarmItem) {
-        guard let index = alarms.firstIndex(where: { $0.id == item.id }) else { return }
-        delete(at: IndexSet(integer: index))
+        alarms.removeAll { $0.id == item.id }
+        saveAndSync()
     }
 
-    /// Tek seferlik alarm görev bitince kapatılır (AlarmKit onu zaten siler).
+    /// Tek seferlik alarm görev bitince kapatılır.
     func markFired(_ id: UUID) {
-        guard let index = alarms.firstIndex(where: { $0.id == id }), alarms[index].weekdays.isEmpty else { return }
-        alarms[index].isEnabled = false
-        sortAndSave()
+        if let index = alarms.firstIndex(where: { $0.id == id }), alarms[index].kind == .once {
+            alarms[index].isEnabled = false
+        }
+        saveAndSync()
     }
 
-    /// Tüm etkin alarmları AlarmKit'e yeniden kurar (yetki verildikten sonra vb.).
-    func rescheduleAll() async {
-        for item in alarms { await apply(item) }
-    }
-
-    private func apply(_ item: AlarmItem) async {
-        do {
-            try await AlarmScheduler.shared.schedule(item)
-            lastError = nil
-        } catch {
-            lastError = "Alarm kurulamadı: \(error.localizedDescription)"
+    /// AlarmKit'teki 14 günlük pencereyi günceller (uygulama her açıldığında çağrılır).
+    func resync() {
+        Task {
+            do {
+                try await AlarmScheduler.shared.sync(alarms)
+                lastError = nil
+            } catch {
+                lastError = "Alarm kurulamadı: \(error.localizedDescription)"
+            }
         }
     }
 
-    private func sortAndSave() {
-        alarms.sort { ($0.hour, $0.minute) < ($1.hour, $1.minute) }
+    private func saveAndSync() {
+        alarms.sort { ($0.nextFireDate() ?? .distantFuture) < ($1.nextFireDate() ?? .distantFuture) }
         if let data = try? JSONEncoder().encode(alarms) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
         PhoneConnectivity.shared.push(alarms)
+        resync()
     }
 
     private func load() {

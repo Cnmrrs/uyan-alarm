@@ -21,6 +21,7 @@ struct UyanAlarmApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 AlarmScheduler.shared.checkForAlertingAlarms()
+                AlarmStore.shared.resync()
             }
         }
     }

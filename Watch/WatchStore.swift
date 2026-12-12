@@ -83,6 +83,14 @@ final class WatchConnectivityManager: NSObject, WCSessionDelegate {
     }
 
     private func handle(_ payload: [String: Any]) {
+        if let until = payload[SyncKey.snoozedUntil] as? TimeInterval {
+            let count = payload[SyncKey.snoozeCount] as? Int ?? 1
+            let owner = (payload[SyncKey.ownerID] as? String).flatMap(UUID.init(uuidString:))
+            Task { @MainActor in
+                WatchAlarmController.shared.snoozed(until: Date(timeIntervalSince1970: until), count: count, ownerID: owner)
+            }
+            return
+        }
         guard payload[SyncKey.missionCompleted] as? Bool == true else { return }
         if let sentAt = payload[SyncKey.sentAt] as? TimeInterval,
            Date().timeIntervalSince1970 - sentAt > 15 * 60 { return }
